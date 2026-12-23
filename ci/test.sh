@@ -22,4 +22,5 @@ bash -n run
 bash -n seedledger
 ./run test
 ./run local
+./run study --repeats 50
 ./run demo

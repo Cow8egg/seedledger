@@ -104,6 +104,7 @@ public final class Main {
     // Reject bad usage before touching the database.
     switch (command) {
       case "init", "race" -> a.expect(0);
+      case "study" -> a.expect(0, "repeats", "workers");
       case "run" -> a.expect(1, "workers", "timeout", "recheck");
       case "work" ->
           a.expect(1, "shards", "index", "timeout", "--resume", "crash-after", "crash-if");
@@ -126,6 +127,10 @@ public final class Main {
       case "compare" -> a.expect(2, "--across-code");
       case "export" -> a.expect(1, "format");
       default -> throw new IllegalArgumentException("Unknown command " + command);
+    }
+    if (command.equals("study")) {
+      Study.run(a.integer("repeats", 1000), a.integer("workers", 8));
+      return 0;
     }
     try (var ledger = connect(command.equals("init"))) {
       switch (command) {
