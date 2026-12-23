@@ -1,0 +1,15 @@
+Race verified: accepted + replay
+Race verified: accepted + conflict
+Rejected 0..98 plus 100
+baseline seeds=100/100 attempts=100 retries=0 conflicts=0 startup_s=2.077188 work_s=0.498946 seeds_s=200.42 stalled=false
+second=2 accepted=100
+recovery seeds=100/100 attempts=113 retries=13 conflicts=0 startup_s=2.645424 work_s=4.138057 seeds_s=24.17 stalled=false
+second=2 accepted=88
+second=6 accepted=12
+seed=37 worker=2 outcome=accepted crash=true
+seed=37 worker=1 outcome=replay crash=false
+MATCH seeds=100 rush_wins=134343 digest=94062a33a33e81148e2110d1a0ff165758dbda6cf7c9329376e03979f983ef32
+PostgreSQL disconnected: SQLSTATE class 08, 0 accepted, 0 attempts
+restored seeds=100/100 attempts=100 retries=0 conflicts=0 startup_s=12.657527 work_s=0.324968 seeds_s=307.72 stalled=false
+second=12 accepted=100
+MATCH seeds=100 rush_wins=134343 digest=94062a33a33e81148e2110d1a0ff165758dbda6cf7c9329376e03979f983ef32
