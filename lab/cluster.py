@@ -96,6 +96,19 @@ class Lab:
         run(
             "docker", "build", "-t", self.worker, "-f", "Dockerfile", stage, timeout=180
         )
+        # mktemp downloads can be owner-only. Verify access as the actual runtime UID.
+        run(
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--entrypoint",
+            "sh",
+            self.worker,
+            "-ec",
+            "test -r /app/postgresql.jar && test -r /app/seedledger.jar",
+        )
         run(
             "docker",
             "build",
