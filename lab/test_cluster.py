@@ -14,11 +14,21 @@ class Safety(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Lab(name)
         lab = Lab("seedledger-" + "1" * 16)
-        spec = lab.pod("worker", ["work", "x", "1", "normal"])
+        for role in ("db", "client"):
+            self.check_pod(lab.pod(role))
+        self.assertNotIn(
+            "admin",
+            [v["name"] for v in lab.pod("client")["containers"][0]["volumeMounts"]],
+        )
+
+    def check_pod(self, spec):
         self.assertFalse(spec["automountServiceAccountToken"])
         self.assertTrue(spec["securityContext"]["runAsNonRoot"])
         self.assertEqual("Never", spec["restartPolicy"])
-        self.assertEqual(["pass", "tmp"], [v["name"] for v in spec["volumes"]])
+        security = spec["containers"][0]["securityContext"]
+        self.assertFalse(security["allowPrivilegeEscalation"])
+        self.assertTrue(security["readOnlyRootFilesystem"])
+        self.assertEqual(["ALL"], security["capabilities"]["drop"])
         self.assertEqual("1", spec["containers"][0]["resources"]["limits"]["cpu"])
 
     @patch.dict(os.environ)

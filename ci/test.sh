@@ -15,9 +15,10 @@ python3 -m venv "$scratch/env"
 export PATH="$scratch:$scratch/env/bin:$PATH"
 pip install black==26.12.0 mypy==2.5.0 flake8==7.5.0
 java -jar "$scratch/format.jar" --dry-run --set-exit-if-changed src/seedledger/*.java tests/seedledger/*.java
-black --check lab
-flake8 --max-line-length=120 lab
-mypy --cache-dir="$scratch/cache" --check-untyped-defs lab
+black --check lab examples
+flake8 --max-line-length=120 lab examples
+mypy --cache-dir="$scratch/cache" --check-untyped-defs lab examples
 bash -n run
+bash -n seedledger
 ./run test
 ./run demo

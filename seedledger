@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The command-line client. Builds itself on first use. Needs Java 21. Usage: ./seedledger help
+set -euo pipefail
+home=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+dist=$home/build/dist
+if [[ ! -f $dist/seedledger.jar || -n $(find "$home/src" "$home/schema.sql" -newer "$dist/seedledger.jar") ]]; then
+  "$home/run" build >&2
+fi
+exec java -cp "$dist/*" seedledger.Main "$@"

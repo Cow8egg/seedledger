@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Usage: ./run test | demo | benchmark | clean NAME | cli COMMAND ...
+# Usage: ./run build | test | demo | benchmark | clean NAME
 set -euo pipefail
 cd "$(dirname "$0")"
 case ${1:-} in
   clean) exec python3 lab/cluster.py "$@" ;;
-  test|demo|benchmark|cli) command=$1; shift ;;
-  *) echo "Usage: ./run test | demo | benchmark | clean NAME | cli COMMAND ..."; exit 2 ;;
+  build|test|demo|benchmark) command=$1; shift ;;
+  *) echo "Usage: ./run build | test | demo | benchmark | clean NAME"; exit 2 ;;
 esac
 mkdir -p build/lib
 while read -r sha path; do
@@ -28,12 +28,18 @@ trap 'rm -rf "$stage"' EXIT
 javac --release 21 -Xlint:all -Werror -d "$stage/classes" src/seedledger/*.java
 jar cf "$stage/seedledger.jar" -C "$stage/classes" . schema.sql
 cp "$driver" "$stage/postgresql.jar"
+install_dist() {
+  mkdir -p build/dist
+  cp "$stage/postgresql.jar" build/dist/postgresql.jar
+  cp "$stage/seedledger.jar" "$stage/ready.jar"
+  mv "$stage/ready.jar" build/dist/seedledger.jar
+}
 case $command in
+  build) install_dist ;;
   test)
     javadoc -quiet -Werror -Xdoclint:all -d "$stage/docs" src/seedledger/*.java
     javac --release 21 -Xlint:all -Werror -d "$stage/classes" -cp "$stage/classes:$junit" tests/seedledger/*.java
     java -jar "$junit" execute -cp "$stage/classes" --scan-classpath --fail-if-no-tests
     python3 -B -m unittest discover -s lab ;;
-  cli) java -cp "$stage/*" seedledger.Main "$@" ;;
   *) python3 -B lab/cluster.py "$command" "$stage" "$@" ;;
 esac

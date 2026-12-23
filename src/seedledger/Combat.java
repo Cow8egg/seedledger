@@ -1,37 +1,16 @@
 package seedledger;
 
-import java.nio.charset.StandardCharsets;
-import java.security.*;
-import java.util.HexFormat;
-import java.util.Random;
+import java.util.*;
 
 /** Integer-only tactics duel. Every experiment owns its own generator. */
 final class Combat {
-  static final String VERSION = "duel-1";
-  static final String RNG = "java.util.Random";
-
-  static String hash(String content) {
-    try {
-      return HexFormat.of()
-          .formatHex(
-              MessageDigest.getInstance("SHA-256")
-                  .digest(content.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new AssertionError(e);
+  record Outcome(int rushWins, int rounds) {
+    Result result() {
+      return Result.of(Map.of("rush_wins", rushWins, "rounds", rounds));
     }
   }
 
-  static String config(int bouts) {
-    return hash("version=" + VERSION + "\nrng=" + RNG + "\nbouts=" + bouts + "\n");
-  }
-
-  record Result(int rushWins, int rounds) {
-    String digest(int seed, int bouts) {
-      return hash(config(bouts) + "|" + seed + "|" + rushWins + "|" + rounds);
-    }
-  }
-
-  static Result simulate(int seed, int bouts) {
+  static Outcome simulate(int seed, int bouts) {
     Random rng = new Random(seed);
     int wins = 0, rounds = 0;
     for (int i = 0; i < bouts; i++) {
@@ -54,6 +33,6 @@ final class Combat {
       }
       if (rush > kite || (rush == kite && ((seed ^ i) & 1) == 0)) wins++;
     }
-    return new Result(wins, rounds);
+    return new Outcome(wins, rounds);
   }
 }

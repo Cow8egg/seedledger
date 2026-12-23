@@ -50,6 +50,7 @@ class Lab:
         self.config = self.root / "config"
         self.worker = f"seedledger:{name}"
         self.postgres = f"seedledger-pg:{name}"
+        self.example = f"seedledger-example:{name}"
         self.node = name + "-control-plane"
         self.kube = [
             "kubectl",
@@ -96,6 +97,11 @@ class Lab:
         run(
             "docker", "build", "-t", self.worker, "-f", "Dockerfile", stage, timeout=180
         )
+        run(
+            *("docker", "build", "-t", self.example, "-f", "examples/Dockerfile"),
+            *("--build-arg", "WORKER=" + self.worker, "examples"),
+            timeout=300,
+        )
         # mktemp downloads can be owner-only. Verify access as the actual runtime UID.
         run(
             "docker",
@@ -105,9 +111,9 @@ class Lab:
             "none",
             "--entrypoint",
             "sh",
-            self.worker,
+            self.example,
             "-ec",
-            "test -r /app/postgresql.jar && test -r /app/seedledger.jar",
+            "test -r /app/postgresql.jar && test -r /app/seedledger.jar && test -r ab_power.py",
         )
         run(
             "docker",
@@ -157,6 +163,7 @@ class Lab:
             str(archive),
             self.postgres,
             self.worker,
+            self.example,
             timeout=180,
         )
         self.guard()
@@ -188,7 +195,7 @@ class Lab:
                 "--kubeconfig",
                 str(self.config),
             )
-        for tag in (self.worker, self.postgres):
+        for tag in (self.example, self.worker, self.postgres):
             if run("docker", "image", "ls", "-q", tag):
                 run("docker", "image", "rm", tag)
         shutil.rmtree(self.root)
@@ -199,7 +206,8 @@ class Lab:
         obj = dict(apiVersion=version, kind=kind, metadata={"name": name}, **fields)
         self.k("create", "-f", "-", data=json.dumps(obj), quiet=kind == "Secret")
 
-    def pod(self, role, args):
+    def pod(self, role):
+        """Database or client pod. Worker Jobs come from the client's own job command."""
         pg = role == "db"
         uid = 70 if pg else 10001
         key = "admin" if pg else "pass"
@@ -209,9 +217,8 @@ class Lab:
         ]
         container = dict(
             name=role,
-            image=self.postgres if pg else self.worker,
+            image=self.postgres if pg else self.example,
             imagePullPolicy="Never",
-            args=args,
             volumeMounts=[
                 dict(name=key, mountPath="/run/ledger", readOnly=True),
                 dict(name="tmp", mountPath="/tmp"),
@@ -253,8 +260,13 @@ class Lab:
             ]:
                 volumes.append(dict(name=name, emptyDir={"sizeLimit": "512Mi"}))
                 container["volumeMounts"].append(dict(name=name, mountPath=path))
-        elif role == "client":
+        else:
             container["command"] = ["sleep", "7200"]
+            container["env"] = [
+                dict(name="PGHOST", value="postgres"),
+                dict(name="PGUSER", value="seedledger_runner"),
+                dict(name="SEEDLEDGER_PASSWORD_FILE", value="/run/ledger/pass"),
+            ]
             volumes.append(
                 dict(name="admin", secret=dict(secretName="admin", defaultMode=0o440))
             )
@@ -263,6 +275,17 @@ class Lab:
                     container,
                     name="setup",
                     command=["java", "-cp", "/app/*", "seedledger.Main", "init"],
+                    env=[
+                        dict(name="PGHOST", value="postgres"),
+                        dict(name="PGUSER", value="postgres"),
+                        dict(
+                            name="SEEDLEDGER_PASSWORD_FILE", value="/run/ledger/admin"
+                        ),
+                        dict(
+                            name="SEEDLEDGER_RUNNER_PASSWORD_FILE",
+                            value="/run/ledger/pass",
+                        ),
+                    ],
                     volumeMounts=[
                         dict(
                             name=k,
@@ -296,7 +319,7 @@ class Lab:
             spec=dict(selector={"run": "db"}, ports=[{"port": 5432}]),
         )
         for role in ("db", "client"):
-            self.apply("Pod", role, spec=self.pod(role, []))
+            self.apply("Pod", role, spec=self.pod(role))
             if role == "db":
                 self.k("label", "pod", "db", "run=db")
             try:
@@ -345,25 +368,18 @@ class Lab:
             data=data or "",
         )
 
-    def launch(self, name, n, fault=False):
-        pod = self.pod("worker", ["work", name, str(n), "crash" if fault else "normal"])
-        pod["containers"][0]["env"] = [
-            dict(
-                name="POD_UID", valueFrom=dict(fieldRef=dict(fieldPath="metadata.uid"))
-            )
-        ]
-        self.apply(
-            "Job",
-            name,
-            spec=dict(
-                completionMode="Indexed",
-                completions=n,
-                parallelism=n,
-                backoffLimit=4,
-                activeDeadlineSeconds=180,
-                template=dict(spec=pod),
-            ),
+    def job(self, name, n, *extra, example=False):
+        """Let the client render the Job, as an operator would."""
+        return self.cli(
+            *("job", name, "--shards", str(n), "--pg-host", "postgres"),
+            *("--image", self.example if example else self.worker),
+            *("--pull-policy", "Never", "--secret", "pass", "--deadline", "180"),
+            *extra,
         )
+
+    def launch(self, *args, **kwargs):
+        """The scripted form of: seedledger job ... | kubectl create -f -"""
+        self.k("create", "-f", "-", data=self.job(*args, **kwargs))
 
     def wait(self, name):
         self.k(
@@ -375,8 +391,10 @@ class Lab:
         )
 
     def submit(self, name, bouts):
-        manifest = self.cli("manifest", name, "100", str(bouts))
-        self.cli("submit", data=manifest)
+        self.cli(
+            *("submit", name, "--seeds", "0-99", "--builtin", "duel"),
+            *("--param", f"bouts={bouts}"),
+        )
 
     def benchmark(self):
         rows = ["trial,workers,startup_s,work_s,seeds_s"]
@@ -387,7 +405,7 @@ class Lab:
                 self.launch(batch, workers)
                 self.wait(batch)
                 print(self.cli("compare", "trial-1-1", batch), flush=True)
-                first = self.cli("inspect", batch).splitlines()[0]
+                first = self.cli("status", batch).splitlines()[0]
                 print(batch, first, flush=True)
                 stats = dict(field.split("=") for field in first.split())
                 rows.append(
@@ -407,12 +425,62 @@ class Lab:
         print(self.cli("race"))
         for name, n in (("baseline", 1), ("recovery", 4)):
             self.submit(name, 2000)
-            self.launch(name, n, name == "recovery")
+            self.launch(name, n, *(["--crash-after", "37"] if n > 1 else []))
             self.wait(name)
-            print(name, self.cli("inspect", name))
-        print(self.cli("trace", "recovery"))
+            print(name, self.cli("status", name, "--timeline"))
+        print(self.cli("trace", "recovery", "37"))
         print(self.cli("compare", "baseline", "recovery"))
+        rows = self.cli("export", "recovery").splitlines()
+        column = rows[0].split(",").index("rush_wins")
+        wins = sum(int(row.split(",")[column]) for row in rows[1:])
+        if wins != 134343:
+            raise RuntimeError(f"Unexpected rush wins {wins}")
+        print(f"rush_wins={wins} of 200000 bouts")
+        self.queue()
+        self.python()
+        self.outage()
+
+    def queue(self):
+        """A capacity question with a known answer, interrupted near the end of a slice."""
+        self.cli("submit", "queue", "--seeds", "0-199", "--builtin", "queue")
+        self.launch("queue", 4, "--crash-after", "99")
+        self.wait("queue")
+        print(self.cli("trace", "queue", "99"))
+        print(self.cli("report", "queue", "--naive"), flush=True)
+
+    def python(self):
+        """The example image runs an outside program, then a nondeterministic one."""
+        self.cli(
+            *("submit", "ab", "--seeds", "0-99", "--param", "control=0.10"),
+            *("--param", "treatment=0.15", "--param", "users=500", "--"),
+            *("python3", "ab_power.py", "{seed}", "{control}", "{treatment}"),
+            "{users}",
+        )
+        self.launch("ab", 4, "--crash-after", "37", example=True)
+        self.wait("ab")
+        print(self.cli("trace", "ab", "37"))
+        print(self.cli("report", "ab"), flush=True)
+        clock = "import time; print('{\"t\":%d}' % time.time_ns())"
+        self.cli(
+            "submit", "clock", "--seeds", "0-9", "--", "python3", "-c", clock, "{seed}"
+        )
+        self.launch("clock", 1, "--crash-after", "5", example=True)
+        self.k(
+            "wait", "--for=condition=Failed", "job/clock", "--timeout=100s", timeout=110
+        )
+        job = json.loads(self.k("get", "job", "clock", "-o", "json"))
+        reasons = [c.get("reason") for c in job["status"]["conditions"]]
+        status = self.cli("status", "clock")
+        if "PodFailurePolicy" not in reasons or "conflicts=0" in status:
+            raise RuntimeError("Conflict did not stop the Job")
+        print(
+            "Nondeterministic Job stopped by PodFailurePolicy:", status.splitlines()[0]
+        )
+
+    def outage(self):
+        """Cut the database off before a write, check nothing leaked in, then restore it."""
         self.submit("outage", 2000)
+        spec = self.job("outage", 1)
         self.k(
             "patch",
             "service",
@@ -437,7 +505,7 @@ class Lab:
                 time.sleep(1)
             else:
                 raise RuntimeError("Service still has endpoints")
-            self.launch("outage", 1)
+            self.k("create", "-f", "-", data=spec)
             self.k(
                 "wait",
                 "--for=jsonpath={.status.failed}=1",
@@ -455,8 +523,8 @@ class Lab:
             if "PostgreSQL failure SQLSTATE=08" not in self.k("logs", failed):
                 raise RuntimeError("Failure did not originate from a connection error")
             sql = (
-                "SELECT count(*) FROM (SELECT seed FROM accepted WHERE batch_id='outage' "
-                "UNION ALL SELECT seed FROM attempts WHERE batch_id='outage') AS work"
+                "SELECT count(*) FROM (SELECT seed FROM seedledger.accepted WHERE batch_id='outage' "
+                "UNION ALL SELECT seed FROM seedledger.attempts WHERE batch_id='outage') AS work"
             )
             if self.k("exec", "db", "--", "psql", "-U", "postgres", "-Atc", sql) != "0":
                 raise RuntimeError("Outage left partial work")
@@ -470,7 +538,7 @@ class Lab:
                 '{"spec":{"selector":{"run":"db"}}}',
             )
         self.wait("outage")
-        print("restored", self.cli("inspect", "outage"))
+        print("restored", self.cli("status", "outage"))
         print(self.cli("compare", "baseline", "outage"))
 
 
