@@ -1,0 +1,11 @@
+scenario,counting,experiments,seeds,commits,refused,mean_estimate,bias,bias_se,coverage_95,coverage_se,mean_half_width
+no faults,every commit,1000,40,40000,0,3.9946,-0.0054,0.0048,0.9510,0.0068,0.3056
+no faults,ledger,1000,40,40000,0,3.9946,-0.0054,0.0048,0.9510,0.0068,0.3056
+1 in 4 acks lost at random,every commit,1000,40,50108,0,3.9944,-0.0056,0.0051,0.9030,0.0094,0.2699
+1 in 4 acks lost at random,ledger,1000,40,50108,0,3.9946,-0.0054,0.0048,0.9510,0.0068,0.3056
+each ack lost with p=1/2; retried until heard,every commit,1000,40,79640,0,3.9915,-0.0085,0.0058,0.7320,0.0140,0.2102
+each ack lost with p=1/2; retried until heard,ledger,1000,40,79640,0,3.9946,-0.0054,0.0048,0.9510,0.0068,0.3056
+ack lost on the busiest quarter,every commit,1000,40,50779,0,4.1867,0.1867,0.0060,0.7260,0.0141,0.2917
+ack lost on the busiest quarter,ledger,1000,40,50779,0,3.9946,-0.0054,0.0048,0.9510,0.0068,0.3056
+busiest quarter killed before commit,every commit,1000,40,29221,0,3.6507,-0.3493,0.0038,0.2270,0.0132,0.2457
+busiest quarter killed before commit,ledger,1000,40,29221,1000,,,,,,

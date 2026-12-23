@@ -1,15 +1,38 @@
 Race verified: accepted + replay
 Race verified: accepted + conflict
 Rejected 0..98 plus 100
-baseline seeds=100/100 attempts=100 retries=0 conflicts=0 startup_s=2.077188 work_s=0.498946 seeds_s=200.42 stalled=false
-second=2 accepted=100
-recovery seeds=100/100 attempts=113 retries=13 conflicts=0 startup_s=2.645424 work_s=4.138057 seeds_s=24.17 stalled=false
-second=2 accepted=88
-second=6 accepted=12
+baseline seeds=100/100 attempts=100 replays=0 rechecks=0 conflicts=0 failures=0 startup_s=4.245910 work_s=0.404790 seeds_s=247.04 stalled=false
+second=4 accepted=100
+recovery seeds=100/100 attempts=113 replays=13 rechecks=0 conflicts=0 failures=0 startup_s=1.863828 work_s=4.036392 seeds_s=24.77 stalled=false
+second=1 accepted=84
+second=2 accepted=4
+second=5 accepted=12
+seed=37 worker=1 outcome=accepted crash=true
+seed=37 worker=2 outcome=replay crash=false
+MATCH seeds=100 results=d0a279dac1cb0305eb8b8c0decf74e2d0fe93a4860d0472142a7af8293cfef6b
+rush_wins=134343 of 200000 bouts
+seed=99 worker=2 outcome=accepted crash=true
+seed=99 worker=1 outcome=replay crash=false
+queue  queue queue-1  {"arrival_rate":"0.8","customers":"2000","servers":"1","service":"exponential","service_rate":"1","warmup":"1000"}
+metric         counting           n         mean   95% interval
+delayed        per seed         200      0.79959   [0.79568, 0.80350]
+delayed        every commit     250      0.80059   [0.79703, 0.80414]
+delayed        exact theory              0.80000
+mean_wait      per seed         200       4.0633   [3.8998, 4.2268]
+mean_wait      every commit     250       4.0957   [3.9416, 4.2498]
+mean_wait      exact theory               4.0000
+p95_wait       per seed         200       14.234   [13.579, 14.890]
+p95_wait       every commit     250       14.321   [13.723, 14.918]
+peak_queue     per seed         200       22.325   [21.491, 23.159]
+peak_queue     every commit     250       22.296   [21.547, 23.045]
+250 commits for 200 seeds. Every-commit rows count each as a new seed, for contrast.
 seed=37 worker=2 outcome=accepted crash=true
 seed=37 worker=1 outcome=replay crash=false
-MATCH seeds=100 rush_wins=134343 digest=94062a33a33e81148e2110d1a0ff165758dbda6cf7c9329376e03979f983ef32
+ab  python3 1  {"control":"0.10","treatment":"0.15","users":"500"}
+metric         counting           n         mean   95% interval
+lift           per seed         100     0.050094   [0.049797, 0.050391]
+power          per seed         100      0.67475   [0.66785, 0.68165]
+Nondeterministic Job stopped by PodFailurePolicy: seeds=10/10 attempts=16 replays=0 rechecks=0 conflicts=6 failures=0 startup_s=3.683757 work_s=10.837979 seeds_s=0.92 stalled=false
 PostgreSQL disconnected: SQLSTATE class 08, 0 accepted, 0 attempts
-restored seeds=100/100 attempts=100 retries=0 conflicts=0 startup_s=12.657527 work_s=0.324968 seeds_s=307.72 stalled=false
-second=12 accepted=100
-MATCH seeds=100 rush_wins=134343 digest=94062a33a33e81148e2110d1a0ff165758dbda6cf7c9329376e03979f983ef32
+restored seeds=100/100 attempts=100 replays=0 rechecks=0 conflicts=0 failures=0 startup_s=12.500548 work_s=0.403678 seeds_s=247.72 stalled=false
+MATCH seeds=100 results=d0a279dac1cb0305eb8b8c0decf74e2d0fe93a4860d0472142a7af8293cfef6b

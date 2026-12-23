@@ -1,0 +1,57 @@
+Worker role: update, delete, truncate and drop refused
+Race verified: accepted + replay
+Race verified: accepted + conflict
+Rejected 0..98 plus 100
+$ seedledger submit ab --seeds 0-99 --param control=0.10 --param treatment=0.15 --param users=500 -- python3 examples/ab_power.py {seed} {control} {treatment} {users}
+Submitted ab: 100 seeds of python3
+  83f9212b3bc6  examples/ab_power.py
+  6cc907e4a022  python3
+$ seedledger run ab --workers 8
+seeds=100/100 attempts=103 replays=3 rechecks=3 conflicts=0 failures=0 startup_s=0.707713 work_s=2.668641 seeds_s=37.47 stalled=false
+$ seedledger verify ab
+VERIFIED seeds=100 results=ddd4db7f864a951bacaeb2ac4b2c5840e8d43c2bbfc40729935aca79bbcb9008
+$ seedledger report ab
+ab  python3 1  {"control":"0.10","treatment":"0.15","users":"500"}
+metric         counting           n         mean   95% interval
+lift           per seed         100     0.050094   [0.049797, 0.050391]
+power          per seed         100      0.67475   [0.66785, 0.68165]
+Bad JSON, nonzero exit, output flood and orphaned child: failed with a reason
+Program sees no database variables, shell syntax stays literal
+Code edited after submission: refused before running
+$ seedledger status clock
+seeds=10/10 attempts=13 replays=0 rechecks=3 conflicts=3 failures=0 startup_s=0.528240 work_s=0.215600 seeds_s=46.38 stalled=false
+conflict seed 0: accepted {"value":1798062698486878000}, later {"value":1798062698786664000}
+conflict seed 4: accepted {"value":1798062698507539000}, later {"value":1798062698787899000}
+conflict seed 9: accepted {"value":1798062698522037000}, later {"value":1798062698807505000}
+Nondeterministic program: exit 3 from run, verify and report
+$ seedledger report slow --naive
+slow  python3 1  {}
+metric         counting           n         mean   95% interval
+value          every commit      30       1.0000   [0.68990, 1.3101]
+30 commits for 30 seeds. Every-commit rows count each as a new seed, for contrast.
+No per-seed estimate. Incomplete: 10 of 40 seeds have no result (3,7,11,15,19,23,27,31,35,39)
+$ seedledger report slow
+slow  python3 1  {}
+metric         counting           n         mean   95% interval
+value          per seed          40       1.5000   [1.1379, 1.8621]
+200 workers, 60 died after commit and were restarted
+$ seedledger report crashy --naive
+crashy  queue queue-1  {"arrival_rate":"0.8","customers":"2000","servers":"1","service":"exponential","service_rate":"1","warmup":"1000"}
+metric         counting           n         mean   95% interval
+delayed        per seed         200      0.79959   [0.79568, 0.80350]
+delayed        every commit     260      0.80310   [0.79961, 0.80659]
+delayed        exact theory              0.80000
+mean_wait      per seed         200       4.0633   [3.8998, 4.2268]
+mean_wait      every commit     260       4.3185   [4.1582, 4.4788]
+mean_wait      exact theory               4.0000
+p95_wait       per seed         200       14.234   [13.579, 14.890]
+p95_wait       every commit     260       15.357   [14.712, 16.001]
+peak_queue     per seed         200       22.325   [21.491, 23.159]
+peak_queue     every commit     260       23.985   [23.187, 24.782]
+260 commits for 200 seeds. Every-commit rows count each as a new seed, for contrast.
+$ seedledger compare steady crashy
+MATCH seeds=200 results=92a36693e5bf65dc495d6c03fabfd3aaaa88356b7b29cf1c9e4fd26a9610aae5
+Client killed at seeds=40/300, resumed
+$ seedledger compare whole killed
+MATCH seeds=300 results=5b889ccc5bdcae17ae7e6e54fd4b8c72f1911a797bd845898cac1ffc9d7bc05e
+All local checks passed

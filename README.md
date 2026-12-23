@@ -1,51 +1,62 @@
 # SeedLedger
 
-If a worker dies just after committing a result, can the retry bias an experiment? In a [local Kubernetes drill](evidence/recovery.txt), **113 attempts produced 100 accepted seeds**. The baseline and recovery runs agreed on every seed and on 134,343 rush wins across 200,000 bouts.
+SeedLedger runs a seeded simulation in any language across many workers and counts every seed exactly once, even when workers crash and are retried. It is for engineers and scientists whose results are averages over thousands of random runs.
 
-| Indexed Job | Workers | Accepted | Replays | Conflicts |
-|---|---:|---:|---:|---:|
-| Baseline | 1 | 100 | 0 | 0 |
-| Exit after seed 37 | 4 | 100 | 13 | 0 |
-| Database disconnected, then restored | 1 | 100 | 0 | 0 |
+**Why it matters:** when lost acknowledgements followed the result, counting every retry moved the estimate, and its 95% interval contained the truth only 73% of the time. The ledger's interval held at 95% on the same simulated queues.
 
-## Run the drill
+![Five failure patterns: estimates from counting every commit drift or become overconfident, the ledger stays at 95% coverage or refuses](evidence/study.svg)
 
-Use Bash, Java 21 JDK, Python 3.10+, curl, shasum, Docker with BuildKit and API 1.48+ on a local Linux engine, kind 0.33.0 and kubectl 1.37 or 1.38. Tested with an 8-vCPU, 11.6 GiB Docker VM on macOS arm64. Use a disposable engine you control. kind requires a privileged node container.
+Random retries do not shift the average, they only make it look more certain than it is. Retries or kills that depend on the result do shift it. [The numbers and their limits](docs/retries.md).
+
+## Run your own script
+
+You need Java 21 and any PostgreSQL. Your program takes a seed and prints one JSON object.
 
 ```bash
-./run demo
-```
+docker run -d --name ledger-pg -e POSTGRES_PASSWORD=local -p 127.0.0.1:5432:5432 postgres:17-alpine
+export PGHOST=127.0.0.1 PGUSER=postgres PGPASSWORD=local
+./seedledger init
 
-The first build downloads checksum-locked Java dependencies, pulls three digest-pinned images and refreshes Alpine packages. The experiment then runs locally. No account or tokens are needed. The wrapper creates its own kind cluster and kubeconfig, runs the checks and deletes the lab on exit. The two comparisons should both print
+./seedledger submit ab --seeds 0-99 --param users=500 -- \
+  python3 examples/ab_power.py {seed} 0.10 0.15 {users}
+./seedledger run ab --workers 8
+./seedledger report ab
+```
 
 ```text
-MATCH seeds=100 rush_wins=134343 digest=94062a33a33e81148e2110d1a0ff165758dbda6cf7c9329376e03979f983ef32
+metric         counting           n         mean   95% interval
+lift           per seed         100     0.050094   [0.049797, 0.050391]
+power          per seed         100      0.67475   [0.66785, 0.68165]
 ```
 
-Run `./run test` for Java compilation with warnings as errors, Javadoc, JUnit and Python checks without a cluster. If cleanup is interrupted, rerun the specific `./run clean NAME` command printed at startup from the same directory and Docker engine. Keep the local state until cleanup succeeds.
+So an A/B test with 500 users per arm notices a lift from 10% to 15% about two times in three. The exact answer is 0.6703. Interrupt `run` whenever you like and start it again. `export`, `compare` and `status` do what they say.
 
-## Follow seed 37
+No script at hand? `--builtin queue` answers how long customers wait for a given number of servers. It is [checked against queueing theory](docs/workloads.md#bundled-workloads).
 
-```text
-host wrapper ── kubectl via temporary config ──► kind node
-                                                 ├─ Java client ── submit / compare ─┐
-                                                 ├─ Indexed Job                      ▼
-                                                 │    └─ worker pods ── JDBC ──► PostgreSQL
-                                                 └─ database pod owns the data volume
+## What keeps the count honest
+
+```mermaid
+flowchart LR
+  M[Manifest<br/>code hashes, parameters, seeds] --> W[Workers<br/>threads or Kubernetes Job]
+  W -->|one transaction per seed| P{Seed already<br/>in PostgreSQL?}
+  P -->|no| A[accepted]
+  P -->|same result| R[replay, logged]
+  P -->|different result| C[conflict, batch refused]
 ```
 
-The workload pits a charging melee fighter against a ranged fighter who retreats. Both have cooldowns. Damage resolves simultaneously for at most 40 turns. Higher remaining health wins, with seed and bout parity breaking ties. Each seed has its own Java Random instance. The manifest binds the version, generator, bout count, configuration hash and distinct sorted seeds.
+- **One row per seed.** A primary key decides races, and workers have no right to update or delete.
+- **No mixed code.** Workers hash the program again and refuse if it changed after submission.
+- **No hidden randomness.** `run` repeats a sample of seeds. A different answer is a conflict with its own exit code.
+- **No silent gaps.** A batch with missing seeds gets no estimate, only the list of what failed and why.
 
-The four-way split assigns index 1 seeds 25–49. That pod commits seed 37 and a crash marker together, then exits 37. Its replacement starts at 25, so the first 13 publications are replays. Only the first successful insert can trigger the crash. The trace uses numbered aliases for distinct pod UIDs.
+`seedledger job` prints a locked-down Indexed Job for [your own cluster](docs/operations.md#on-your-own-cluster). In a [recorded kind run](evidence/recovery.txt), a pod died after committing seed 37. Its replacement repeated 13 seeds, and all 100 results matched an uninterrupted run. The same script cuts off the database and restores it.
 
-[PostgreSQL](schema.sql) enforces `PRIMARY KEY (batch_id, seed)`. A competing insert waits for the winner. If it inserted nothing, a second statement under READ COMMITTED reads the winner's checksum. A blind ignore would hide a divergent result. A mismatch commits a conflict to the attempt log and fails verification. The worker role has no update or delete rights on those rows. This provides one accepted row per key even though computation can repeat.
+## Limits
 
-[Verification](src/seedledger/Ledger.java) checks the exact requested set, recomputes stored checksums, rejects conflicts and compares per-seed maps. The scientific digest covers configuration, seeds, rush wins and round counts. Time, pod, batch ID and attempts only affect operations. The [database drill](src/seedledger/Drill.java) races identical and divergent writers, rejects inconsistent ID reuse and catches a batch containing 0–98 plus 100.
+- Your program runs with your rights. It is not sandboxed.
+- Imported modules are not hashed unless you list them or pin a container image.
+- The determinism check is a sample by default.
+- The ledger cannot tell if the first result for a seed is wrong, only if a later one disagrees.
+- The failure patterns in the chart are injected, not observed in production.
 
-## Operating limits
-
-The database outlives every Job. Losing its pod or the kind node loses the ledger. This is a trusted single-node lab. It does not protect against a malicious worker inventing a first result. The outage drill disconnects the Service before a write, checks for a connection failure and zero stored attempts, then restores routing. The separate crash drill covers lost acknowledgement after a commit.
-
-See the [CLI, diagnostics and security boundaries](OPERATIONS.md) and [nine-trial benchmark](evidence/benchmark.md). Four workers had the lowest median work time on this host.
-
-[GitHub Actions, GitLab CI and local security checks](CI.md)
+[Workload contract](docs/workloads.md) · [Operations](docs/operations.md) · [Benchmark](evidence/benchmark.md) · [CI](CI.md)

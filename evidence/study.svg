@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 476" font-family="system-ui, sans-serif" role="img">
+<title>Estimated mean wait under five failure patterns, by counting rule</title>
+<rect width="860" height="476" fill="#ffffff"/>
+<text x="20.0" y="30.0" fill="#191919" text-anchor="start" font-weight="600" font-size="17">What retries do to an estimate whose true value is 4</text>
+<circle cx="26" cy="53" r="5" fill="#f47230"/>
+<text x="38.0" y="57.0" fill="#666666" text-anchor="start" font-weight="400" font-size="13">count every commit</text>
+<circle cx="226" cy="53" r="5" fill="#257de0"/>
+<text x="238.0" y="57.0" fill="#666666" text-anchor="start" font-weight="400" font-size="13">SeedLedger, one per seed</text>
+<text x="840.0" y="84.0" fill="#666666" text-anchor="end" font-weight="400" font-size="12">95% interval contains 4</text>
+<line x1="390.0" x2="390.0" y1="92" y2="414" stroke="#dddddd" stroke-width="1"/>
+<text x="390.0" y="432.0" fill="#666666" text-anchor="middle" font-weight="400" font-size="12">3.5</text>
+<line x1="540.0" x2="540.0" y1="92" y2="414" stroke="#191919" stroke-width="1"/>
+<text x="540.0" y="432.0" fill="#666666" text-anchor="middle" font-weight="400" font-size="12">4</text>
+<line x1="690.0" x2="690.0" y1="92" y2="414" stroke="#dddddd" stroke-width="1"/>
+<text x="690.0" y="432.0" fill="#666666" text-anchor="middle" font-weight="400" font-size="12">4.5</text>
+<text x="20.0" y="130.0" fill="#191919" text-anchor="start" font-weight="400" font-size="13">no faults</text>
+<line x1="446.7" x2="630.1" y1="116" y2="116" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.4" cy="116" r="5" fill="#f47230"/>
+<text x="840.0" y="120.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">95%</text>
+<line x1="446.7" x2="630.1" y1="136" y2="136" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.4" cy="136" r="5" fill="#257de0"/>
+<text x="840.0" y="140.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">95%</text>
+<text x="20.0" y="192.0" fill="#191919" text-anchor="start" font-weight="400" font-size="13">1 in 4 acks lost at random</text>
+<line x1="457.4" x2="619.3" y1="178" y2="178" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.3" cy="178" r="5" fill="#f47230"/>
+<text x="840.0" y="182.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">90%</text>
+<line x1="446.7" x2="630.1" y1="198" y2="198" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.4" cy="198" r="5" fill="#257de0"/>
+<text x="840.0" y="202.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">95%</text>
+<text x="20.0" y="246.0" fill="#191919" text-anchor="start" font-weight="400" font-size="13">each ack lost with p=1/2</text>
+<text x="20.0" y="264.0" fill="#666666" text-anchor="start" font-weight="400" font-size="12">retried until heard</text>
+<line x1="474.4" x2="600.5" y1="240" y2="240" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="537.5" cy="240" r="5" fill="#f47230"/>
+<text x="840.0" y="244.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">73%</text>
+<line x1="446.7" x2="630.1" y1="260" y2="260" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.4" cy="260" r="5" fill="#257de0"/>
+<text x="840.0" y="264.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">95%</text>
+<text x="20.0" y="316.0" fill="#191919" text-anchor="start" font-weight="400" font-size="13">ack lost on the busiest quarter</text>
+<line x1="508.5" x2="683.5" y1="302" y2="302" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="596.0" cy="302" r="5" fill="#f47230"/>
+<text x="840.0" y="306.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">73%</text>
+<line x1="446.7" x2="630.1" y1="322" y2="322" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="538.4" cy="322" r="5" fill="#257de0"/>
+<text x="840.0" y="326.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">95%</text>
+<text x="20.0" y="378.0" fill="#191919" text-anchor="start" font-weight="400" font-size="13">busiest quarter killed before commit</text>
+<line x1="361.5" x2="508.9" y1="364" y2="364" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="435.2" cy="364" r="5" fill="#f47230"/>
+<text x="840.0" y="368.0" fill="#191919" text-anchor="end" font-weight="600" font-size="13">23%</text>
+<text x="550.0" y="388.0" fill="#191919" text-anchor="start" font-weight="400" font-size="12">refused in 1000 of 1000</text>
+<text x="840.0" y="388.0" fill="#191919" text-anchor="end" font-weight="400" font-size="13">none</text>
+<text x="20.0" y="458.0" fill="#666666" text-anchor="start" font-weight="400" font-size="12">M/M/1 mean wait at 80% load. Dot: mean of 1000 experiments with 40 seeds each. Bar: average 95% interval.</text>
+</svg>
