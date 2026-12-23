@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Usage: ./run build | test | demo | benchmark | clean NAME
+# Usage: ./run build | test | local | demo | benchmark | clean NAME
 set -euo pipefail
 cd "$(dirname "$0")"
 case ${1:-} in
   clean) exec python3 lab/cluster.py "$@" ;;
-  build|test|demo|benchmark) command=$1; shift ;;
-  *) echo "Usage: ./run build | test | demo | benchmark | clean NAME"; exit 2 ;;
+  build|test|local|demo|benchmark) command=$1; shift ;;
+  *) echo "Usage: ./run build | test | local | demo | benchmark | clean NAME"; exit 2 ;;
 esac
 mkdir -p build/lib
 while read -r sha path; do
@@ -41,5 +41,6 @@ case $command in
     javac --release 21 -Xlint:all -Werror -d "$stage/classes" -cp "$stage/classes:$junit" tests/seedledger/*.java
     java -jar "$junit" execute -cp "$stage/classes" --scan-classpath --fail-if-no-tests
     python3 -B -m unittest discover -s lab ;;
+  local) install_dist; python3 -B lab/local.py "$command" "$@" ;;
   *) python3 -B lab/cluster.py "$command" "$stage" "$@" ;;
 esac

@@ -21,4 +21,5 @@ mypy --cache-dir="$scratch/cache" --check-untyped-defs lab examples
 bash -n run
 bash -n seedledger
 ./run test
+./run local
 ./run demo
