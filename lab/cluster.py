@@ -265,6 +265,16 @@ class Lab:
         return spec
 
     def start(self):
+        # A Ready node can precede the DNS deployment on a cold kind cluster.
+        self.k(
+            "-n",
+            "kube-system",
+            "rollout",
+            "status",
+            "deployment/coredns",
+            "--timeout=120s",
+            timeout=135,
+        )
         for key in ("admin", "pass"):
             self.apply("Secret", key, stringData={key: secrets.token_hex(32)})
         self.apply(
@@ -276,7 +286,37 @@ class Lab:
             self.apply("Pod", role, spec=self.pod(role, []))
             if role == "db":
                 self.k("label", "pod", "db", "run=db")
-            self.k("wait", "--for=condition=Ready", "pod/" + role, "--timeout=45s")
+            try:
+                self.k(
+                    "wait",
+                    "--for=condition=Ready",
+                    "pod/" + role,
+                    "--timeout=120s",
+                    timeout=135,
+                )
+            except RuntimeError:
+                status = json.loads(self.k("get", "pod", role, "-o", "json"))["status"]
+                for key in ("initContainerStatuses", "containerStatuses"):
+                    for item in status.get(key, []):
+                        for state, detail in item["state"].items():
+                            print(
+                                role, state, detail.get("reason", ""), file=sys.stderr
+                            )
+                if role == "client":
+                    log = self.k("logs", "client", "-c", "setup", quiet=True)
+                    code = re.search(r"SQLSTATE=([0-9A-Z]{5})", log)
+                    if code:
+                        print("Setup SQLSTATE", code[1], file=sys.stderr)
+                raise
+            if role == "db":
+                self.k(
+                    "wait",
+                    "--for=jsonpath={.endpoints[0].conditions.ready}=true",
+                    "endpointslice",
+                    "-l",
+                    "kubernetes.io/service-name=postgres",
+                    "--timeout=60s",
+                )
 
     def cli(self, *args, data=None):
         return self.k(

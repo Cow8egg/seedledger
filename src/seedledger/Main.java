@@ -43,8 +43,8 @@ public final class Main {
       try {
         return new Ledger(setup);
       } catch (SQLException e) {
-        if (!setup || attempt >= 4 || !"08001".equals(e.getSQLState())) throw e;
-        Thread.sleep(1500);
+        if (!setup || attempt >= 9 || !"08001".equals(e.getSQLState())) throw e;
+        Thread.sleep(2000);
       }
     }
   }
