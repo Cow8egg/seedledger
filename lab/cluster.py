@@ -382,13 +382,30 @@ class Lab:
         self.k("create", "-f", "-", data=self.job(*args, **kwargs))
 
     def wait(self, name):
-        self.k(
-            "wait",
-            "--for=condition=Complete",
-            "job/" + name,
-            "--timeout=185s",
-            timeout=195,
-        )
+        try:
+            self.k(
+                "wait",
+                "--for=condition=Complete",
+                "job/" + name,
+                "--timeout=185s",
+                timeout=195,
+            )
+        except RuntimeError:
+            self.explain(name)
+            raise
+
+    def explain(self, name):
+        """Show why a Job did not complete: its conditions and each pod's last words."""
+        job = json.loads(self.k("get", "job", name, "-o", "json"))["status"]
+        for condition in job.get("conditions", []):
+            print(condition["type"], condition.get("reason"), file=sys.stderr)
+        pods = json.loads(self.k("get", "pods", "-l", "job-name=" + name, "-o", "json"))
+        for pod in pods["items"]:
+            state = pod["status"].get("containerStatuses", [{}])[0].get("state")
+            print(pod["status"]["phase"], json.dumps(state), file=sys.stderr)
+            if pod["status"]["phase"] != "Pending":
+                pod_name = pod["metadata"]["name"]
+                print(self.k("logs", pod_name, "--tail=3"), file=sys.stderr)
 
     def submit(self, name, bouts):
         self.cli(
